@@ -308,6 +308,7 @@ a.fiche:hover, a.fiche:focus-visible{ text-decoration:underline; text-underline-
 .bloc h4{ margin:0 0 .4rem; font-family:var(--display); font-weight:800; font-size:1.2rem; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
 .ligne{ display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.18rem 0; }
 .ligne + .ligne{ border-top:1px solid var(--slate-3); }
+.ligne small.niv{ color:var(--chalk-dim); font-size:.82em; font-weight:500; white-space:nowrap; }
 .boutons{ display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1rem; }
 .annonce{ padding:.55rem 0; border-top:1px solid var(--slate-3); }
 .annonce .tete{ display:flex; align-items:baseline; gap:.6rem; flex-wrap:wrap; }
@@ -788,9 +789,13 @@ function blocArbre(T){
   const directe = T.finale.length === 1;
   const lg = T.finale.map(legsF), pareil = lg.every(n => n === lg[0]);
   let h = '<h2 class="titre">Phase finale<small>' + (pareil ? legsTxt(lg[0]) : "legs gagnants par match") + "</small></h2>";
+  /* Grosse soirée activable ou désactivable en cours de tournoi : 3 poules, et aucun score de phase finale */
+  const basculer = estAdmin() && !T.termine && T.poules.length === 3 && T.finale.every(x => x.a === "" && x.b === "");
   if(T.forcage || (estAdmin() && !T.termine)){
     h += '<div class="finale-outils">' + (T.forcage ? '<p class="legende">Affiches choisies à la main.</p>' : "") +
-      (estAdmin() && !T.termine ? '<button class="lien" id="btnAffiches" type="button">Modifier les affiches</button>' : "") + "</div>";
+      (estAdmin() && !T.termine ? '<button class="lien" id="btnAffiches" type="button">Modifier les affiches</button>' : "") +
+      (basculer ? '<button class="lien" id="btnGrosse" type="button" data-on="' + !T.grosse + '">' +
+        (T.grosse ? "Revenir à 4 qualifiés" : "Passer en grosse soirée (6 qualifiés)") + "</button>" : "") + "</div>";
   }
   if(directe){
     h += '<div class="arbre"><div class="demis" style="grid-column:1 / -1">' + blocMatch(T,"F",true) + "</div>";
@@ -841,6 +846,13 @@ function brancher(){
   document.querySelectorAll(".suivre [data-rec]").forEach(e => e.onclick = () => ouvrirRecord(e.dataset.rec));
   document.querySelectorAll("select[data-f]").forEach(s => s.onchange = () => scoreArbre(s.dataset.f));
   if($("btnAffiches")) $("btnAffiches").onclick = ouvrirAffiches;
+  if($("btnGrosse")) $("btnGrosse").onclick = async () => {
+    const on = $("btnGrosse").dataset.on === "true";
+    $("main").classList.add("charge");
+    try { toast(await agir("grosse", { on })); }
+    catch(e){ toast(e.message, true); }
+    finally { $("main").classList.remove("charge"); }
+  };
   document.querySelectorAll("select[data-legsph]").forEach(s => s.onchange = async () => {
     $("main").classList.add("charge");
     try { toast(await agir("legsPhase", { phase: s.dataset.legsph, legs: Number(s.value) })); }
@@ -1353,10 +1365,30 @@ function legsPoule(p){
   const t = tailles(), mn = Math.min(...t), mx = Math.max(...t);
   return (t.length > 1 && mn < mx && t[p] === mn) ? 3 : 2;
 }
+/* Mode de tirage retenu sur cet appareil : « hasard » ou « niveau » (classement par % de victoires) */
+let MODE_TIRAGE = "hasard";
+try { if(localStorage.getItem("noyadarts-tirage") === "niveau") MODE_TIRAGE = "niveau"; } catch(e){}
+const melanger = l => { for(let i=l.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [l[i],l[j]] = [l[j],l[i]]; } return l; };
+/* Niveau d'un joueur : % de victoires en matchs archivés (tout l'historique). Classé à partir de DATA.niveauMin matchs. */
+const NIV = n => (DATA.niveaux || {})[n] || { v:0, n:0 };
+const nivMin = () => DATA.niveauMin || 5;
+const taux = n => NIV(n).n ? NIV(n).v / NIV(n).n : 0;
+const classe = n => NIV(n).n >= nivMin();
+const etiquetteNiveau = n => !NIV(n).n ? "pas encore de match"
+  : Math.round(taux(n) * 100) + "\u00a0%" + (classe(n) ? "" : " (" + NIV(n).n + " match" + (NIV(n).n > 1 ? "s" : "") + ")");
+/* Par niveau : classés du meilleur % au moins bon, puis ceux qui ont trop peu de matchs ; poule A remplie d'abord.
+   Mélange préalable : à égalité, le hasard décide (et « Refaire le tirage » peut changer ces cas-là). */
+function ordreNiveau(noms){
+  return melanger(noms.slice()).sort((a, b) => (classe(b) - classe(a)) || (taux(b) - taux(a)) || (NIV(b).n - NIV(a).n));
+}
 function tirer(){
   const l = presents().slice();
-  for(let i=l.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [l[i],l[j]] = [l[j],l[i]]; }
-  NV.affect = {}; l.forEach((n,i) => NV.affect[n] = i % NV.nb); NV.legs = {};
+  NV.affect = {}; NV.legs = {};
+  if(MODE_TIRAGE === "niveau"){
+    const o = ordreNiveau(l), base = Math.floor(o.length / NV.nb), plus = o.length % NV.nb;
+    let i = 0;
+    for(let p=0;p<NV.nb;p++) for(let k=0;k<base + (p < plus ? 1 : 0);k++) NV.affect[o[i++]] = p;
+  } else melanger(l).forEach((n,i) => NV.affect[n] = i % NV.nb);
 }
 function ongletNouveau(c){
   if(!NV.date) NV.date = prochainJeudi();
@@ -1376,6 +1408,10 @@ function ongletNouveau(c){
   h += '<div class="champ"><input id="nvNouveau" placeholder="Nouveau joueur" style="flex:1"><button class="btn small" id="nvAjouter" type="button">Ajouter</button></div><div id="nvAjoutMsg"></div>';
   h += '<h3>Poules</h3><div class="champ"><label for="nvNb">Nombre de poules</label><select id="nvNb">' + [1,2,3].map(k => "<option" + (NV.nb === k ? " selected" : "") + ">" + k + "</option>").join("") +
     '</select><button class="btn ghost small" id="nvTirage" type="button">Refaire le tirage</button></div>' +
+    '<div class="champ"><label>Tirage</label><div class="cases" style="margin:0">' +
+    [["hasard","Au hasard"],["niveau","Par niveau"]].map(([v,t]) => '<button type="button" class="case' + (MODE_TIRAGE === v ? " on" : "") + '" data-mode="' + v + '" aria-pressed="' + (MODE_TIRAGE === v) + '">' + t + "</button>").join("") + "</div></div>" +
+    (MODE_TIRAGE === "niveau" ? '<p class="aide">Par niveau : les meilleurs % de victoires (tout l\'historique, au moins ' + nivMin() + " matchs) en poule A, les suivants en B" + (NV.nb === 3 ? ", puis C" : "") +
+      ". Ceux qui ont moins de " + nivMin() + " matchs passent après les classés. À égalité, le hasard décide." + (DATA.niveaux ? "" : " <b>Le script du Google Sheet n'envoie pas encore les niveaux : il faut le mettre à jour.</b>") + "</p>" : "") +
     '<p class="aide">Réglage du club : 2 poules dès ' + DATA.seuils.seuil2 + " joueurs, 3 dès " + DATA.seuils.seuil3 + ". Pour déplacer un joueur, change sa poule.</p>";
   if(NV.nb === 3) h += '<button type="button" class="case' + (NV.grosse ? " on" : "") + '" id="nvGrosse" aria-pressed="' + NV.grosse + '">Grosse soirée</button>' +
     '<p class="aide">Les 2 premiers de chaque poule sont qualifiés (6 joueurs) : les deux meilleurs 1ers attendent en demi-finale, les quatre autres jouent les quarts.</p>';
@@ -1384,7 +1420,7 @@ function ongletNouveau(c){
     for(let p=0;p<NV.nb;p++){
       const noms = presents().filter(n => NV.affect[n] === p);
       h += '<div class="bloc"><h4>Poule ' + LETTRES[p] + " (" + noms.length + ')<select data-legs="' + p + '" aria-label="Legs gagnants de la poule ' + LETTRES[p] + '">' + opts(legsPoule(p), DATA.legsMax) + "</select></h4>" +
-        noms.map(n => '<div class="ligne"><span>' + esc(n) + '</span><select data-mv="' + esc(n) + '" aria-label="Poule de ' + esc(n) + '">' +
+        noms.map(n => '<div class="ligne"><span>' + esc(n) + (MODE_TIRAGE === "niveau" ? ' <small class="niv">' + etiquetteNiveau(n) + "</small>" : "") + '</span><select data-mv="' + esc(n) + '" aria-label="Poule de ' + esc(n) + '">' +
           Array.from({length:NV.nb},(_,q)=>'<option value="' + q + '"' + (q===p?" selected":"") + ">Poule " + LETTRES[q] + "</option>").join("") + "</select></div>").join("") + "</div>";
     }
     h += "</div>";
@@ -1402,6 +1438,10 @@ function ongletNouveau(c){
   });
   $("nvNb").onchange = e => { NV.nb = Number(e.target.value); tirer(); ongletNouveau(c); };
   $("nvTirage").onclick = () => { tirer(); ongletNouveau(c); };
+  c.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+    MODE_TIRAGE = b.dataset.mode; try { localStorage.setItem("noyadarts-tirage", MODE_TIRAGE); } catch(e){}
+    tirer(); ongletNouveau(c);
+  });
   if($("nvGrosse")) $("nvGrosse").onclick = () => { NV.grosse = !NV.grosse; ongletNouveau(c); };
   c.querySelectorAll("[data-mv]").forEach(s => s.onchange = () => { NV.affect[s.dataset.mv] = Number(s.value); ongletNouveau(c); });
   c.querySelectorAll("[data-legs]").forEach(s => s.onchange = () => { NV.legs[Number(s.dataset.legs)] = Number(s.value); });

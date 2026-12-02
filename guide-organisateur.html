@@ -187,9 +187,9 @@ footer .wrap{ padding:1.2rem 0 2rem; display:flex; gap:1rem; flex-wrap:wrap; jus
     <ol class="etapes">
       <li><strong>Date</strong> : le prochain jeudi est proposé.</li>
       <li><strong>Joueurs présents</strong> : clique sur les noms. Seuls les habitués (venus dans les 6 dernières semaines) sont affichés ; les autres sont sous <span class="ui">Voir les autres joueurs</span>. Un nouveau venu s'ajoute avec <span class="ui">Ajouter</span> : si son nom ressemble à un joueur existant (« Alex » et « Alexandre »), la page demande confirmation, pour éviter les doublons.</li>
-      <li><strong>Poules</strong> : le nombre est proposé selon le nombre de présents (réglage du club), et le tirage est fait au hasard. <span class="ui">Refaire le tirage</span> si besoin ; pour déplacer un joueur, change sa poule dans la liste.</li>
+      <li><strong>Poules</strong> : le nombre est proposé selon le nombre de présents (réglage du club). <strong>Tirage</strong> <span class="ui">Au hasard</span> ou <span class="ui">Par niveau</span> : par niveau, les joueurs sont classés selon leur % de victoires (tous les matchs archivés, au moins 5 matchs), les meilleurs en poule A, les suivants en B, puis en C ; ceux qui ont moins de 5 matchs (nouveaux venus) passent après les classés, et le % de chacun s'affiche à côté de son nom. Le choix est retenu sur l'appareil. <span class="ui">Refaire le tirage</span> si besoin (par niveau, il ne change que les égalités) ; pour déplacer un joueur, change sa poule dans la liste. La même option existe dans la fenêtre « Lancer un tournoi » du Google Sheet.</li>
       <li><strong>Legs gagnants</strong> : 2 par défaut, 3 pour la plus petite poule si les tailles diffèrent. Modifiables pour chaque poule et pour la phase finale. Ceux des poules sont fixés au lancement ; ceux de la phase finale peuvent encore changer pendant la soirée (voir « Legs de la phase finale »).</li>
-      <li><strong>Grosse soirée</strong> (avec 3 poules seulement) : 6 qualifiés et des quarts de finale, voir les <a href="regles.html#grosse">règles</a>. Pratique quand on est nombreux et qu'on a le temps.</li>
+      <li><strong>Grosse soirée</strong> (avec 3 poules seulement) : 6 qualifiés et des quarts de finale, voir les <a href="regles.html#grosse">règles</a>. Pratique quand on est nombreux et qu'on a le temps. Pas besoin de décider tout de suite : elle peut être activée en cours de soirée (voir « Phase finale »).</li>
       <li><span class="ui">Lancer le tournoi</span>. S'il y a déjà un tournoi, la page demande confirmation avant de le remplacer.</li>
     </ol>
   </section>
@@ -224,6 +224,8 @@ footer .wrap{ padding:1.2rem 0 2rem; display:flex; gap:1rem; flex-wrap:wrap; jus
     <h2>Phase finale</h2>
     <p>Dès que les poules sont finies (barrages compris), les qualifiés apparaissent en couleur et l'arbre se remplit tout seul. Les scores se notent directement dans l'arbre, avec les menus à côté des noms, ou en cliquant sur le match dans « À suivre ».</p>
     <p>Si un score de poule est corrigé après coup et que cela change les qualifiés, les scores de phase finale concernés sont effacés (un message le signale).</p>
+    <h3>Grosse soirée en cours de tournoi</h3>
+    <p>Avec 3 poules, sous le titre « Phase finale », <span class="ui">Passer en grosse soirée (6 qualifiés)</span> ajoute les quarts de finale, et <span class="ui">Revenir à 4 qualifiés</span> fait l'inverse. Possible pendant les poules ou à leur fin, tant qu'aucun match de phase finale n'a de score (sinon, efface d'abord ce score). Les affiches choisies à la main sont alors abandonnées ; les legs des quarts sont ceux de la phase finale, modifiables comme les autres.</p>
     <h3>Modifier les affiches</h3>
     <p>Sous le titre « Phase finale », <span class="ui">Modifier les affiches</span> permet de choisir les joueurs à la main, même avant la fin des poules : joueur qui doit partir, soirée qui s'éternise. Le choix reste en place jusqu'à <span class="ui">Revenir au calcul automatique</span>. Un match déjà joué ne peut pas changer de joueurs : efface d'abord son score.</p>
   </section>
